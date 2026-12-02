@@ -24,7 +24,7 @@ jobs:
       - name: Install and verify the service
         run: |
           if ! sudo bash install.sh --local-install --core-version v1.14.7 > "$RUNNER_TEMP/hydrogen-install.log" 2>&1; then
-            tail -n 35 "$RUNNER_TEMP/hydrogen-install.log" | grep -Eiv 'password|fingerprint|://|private key|secret|pinsha' || true
+            tail -n 35 "$RUNNER_TEMP/hydrogen-install.log" | grep -Eiv 'password|fingerprint|certificate pin|://|private key|secret|pinsha' || true
             exit 1
           fi
           sudo systemctl is-active --quiet hydrogen

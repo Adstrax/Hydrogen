@@ -308,7 +308,7 @@ exit_and_del_tmpdir() {
         echo
         exit 1
     }
-    exit
+    exit 0
 }
 
 # main
@@ -322,7 +322,9 @@ main() {
     fi
 
     # show welcome msg
-    clear
+    if [[ -t 1 && ${TERM:-dumb} != dumb ]]; then
+        clear
+    fi
     echo
     echo "........... Hydrogen | based on $author/sing-box .........."
     echo
