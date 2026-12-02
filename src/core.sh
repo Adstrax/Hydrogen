@@ -162,6 +162,13 @@ get_pbk() {
 show_list() {
     local index=1 option
     for option in "$@"; do
+        if [[ $is_ask_set == is_main_pick ]]; then
+            case $index in
+                1) printf '\n-------------- Configs --------------\n' ;;
+                5) printf '\n------------ Management -------------\n' ;;
+                9) printf '\n--------------- Tools ---------------\n' ;;
+            esac
+        fi
         printf '  %2d) %s\n' "$index" "$option"
         ((index++))
     done
@@ -260,9 +267,13 @@ ask() {
         is_emtpy_exit=1
         ;;
     esac
-    msg $is_opt_msg
+    [[ $is_opt_msg ]] && msg "$is_opt_msg"
     [[ ! $is_opt_input_msg ]] && is_opt_input_msg="\nSelect [1-${#is_tmp_list[@]}]: "
     [[ $is_tmp_list ]] && show_list "${is_tmp_list[@]}"
+    if [[ $is_ask_set == is_main_pick ]]; then
+        printf '\n-------------------------------------\n'
+        is_opt_input_msg="Select [1-${#is_tmp_list[@]}]: "
+    fi
     while :; do
         echo -ne $is_opt_input_msg
         read REPLY
@@ -1482,7 +1493,7 @@ info() {
         label=${info_list[$i]}
         (( ${#label} > width )) && width=${#label}
     done
-    printf '\n%s\n%s\n' "${is_config_name%.json}" '----------------------------------------'
+    printf '\n-------------- %s -------------\n' "$is_config_name"
     for ((i = 0; i < ${#is_info_show[@]}; i++)); do
         label=${info_list[${is_info_show[$i]}]}
         printf '  %-*s  %s\n' "$width" "$label" "${is_info_str[$i]}"
@@ -1491,8 +1502,7 @@ info() {
         warn "Upstream setup documentation: $(msg_ul https://233boy.com/$is_core/$is_core-script/)"
     fi
     if [[ $is_url ]]; then
-        printf '\nShare URL\n'
-        msg "\e[4;${is_color}m${is_url}\e[0m"
+        show_share_url
         [[ $is_insecure ]] && {
             warn "Some clients require enabling allowInsecure manually. Keep certificate pinning enabled when supported."
         }
@@ -1513,6 +1523,10 @@ footer_msg() {
     unset c n m s b
 }
 
+show_share_url() {
+    printf '\n------------------- Share URL -------------------\n%s\n-------------------------------------------------\n' "$is_url"
+}
+
 # URL or qrcode
 url_qr() {
     is_dont_show_info=1
@@ -1531,8 +1545,7 @@ url_qr() {
     fi
     if [[ $is_url ]]; then
         [[ $1 == 'url' ]] && {
-            msg "\n------------- $is_config_name & URL -------------"
-            msg "\n\e[${is_color}m${is_url}\e[0m\n"
+            show_share_url
             footer_msg
         } || {
             msg "\n------------- $is_config_name & QR code -------------"
@@ -1605,9 +1618,8 @@ update() {
 
 # main menu; if no prefer args.
 is_main_menu() {
-    printf '\nHydrogen %s\n%s\n' "$is_sh_ver" '----------------------------------------'
-    msg "$is_core_name $is_core_ver  |  $is_core_status"
-    printf '\n'
+    printf '\nHydrogen %s\n' "$is_sh_ver"
+    msg "$is_core_name $is_core_ver  ·  $is_core_status"
     is_main_start=1
     ask mainmenu
     case $REPLY in
