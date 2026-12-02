@@ -446,11 +446,14 @@ main() {
     load core.sh
     # Create the initial Hysteria 2 configuration and verify startup.
     add hy2
-    wait
+    if ! "$is_core_bin" check -c "$is_config_json" -C "$is_conf_dir"; then
+        msg err "Generated configuration failed validation."
+        exit_and_del_tmpdir
+    fi
     if [[ $is_systemd ]]; then
-        systemctl is-active --quiet "$is_service" || exit_and_del_tmpdir
+        systemctl start "$is_service" && systemctl is-active --quiet "$is_service" || exit_and_del_tmpdir
     else
-        rc-service "$is_service" status >/dev/null || exit_and_del_tmpdir
+        rc-service "$is_service" start && rc-service "$is_service" status >/dev/null || exit_and_del_tmpdir
     fi
     # remove tmp dir and exit.
     exit_and_del_tmpdir ok

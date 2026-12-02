@@ -354,8 +354,10 @@ create() {
         [[ $is_caddy && $host && ! $is_no_auto_tls ]] && {
             create caddy $net
         }
-        # restart core
-        manage restart &
+        # The installer starts the service after writing both configuration files.
+        if [[ ! $is_new_install ]]; then
+            manage restart &
+        fi
         ;;
     client)
         is_tls=tls
@@ -389,7 +391,9 @@ create() {
         is_outbounds='outbounds:[{tag:"direct",type:"direct"}]'
         is_server_config_json=$(jq "{$is_log,$is_dns,$is_ntp$is_outbounds}" <<<{})
         cat <<<$is_server_config_json >$is_config_json
-        manage restart &
+        if [[ ! $is_new_install ]]; then
+            manage restart &
+        fi
         ;;
     esac
 }
