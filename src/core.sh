@@ -34,13 +34,14 @@ ss_method_list=(
     2022-blake3-chacha20-poly1305
 )
 mainmenu=(
-    "Add configuration"
-    "Edit configuration"
-    "View configuration"
-    "Delete configuration"
+    "Add Configs"
+    "Edit Configs"
+    "View Configs"
+    "Delete Configs"
     "Manage service"
     "Update"
     "Uninstall"
+    "Enable BBR"
     "Help"
     "Other"
     "About"
@@ -68,6 +69,7 @@ info_list=(
     "Username"
     "Allow insecure"
     "Congestion control"
+    "Certificate pin (SHA-256)"
 )
 change_list=(
     "Change protocol"
@@ -158,17 +160,11 @@ get_pbk() {
 }
 
 show_list() {
-    PS3=''
-    COLUMNS=1
-    select i in "$@"; do echo; done &
-    wait
-    # i=0
-    # for v in "$@"; do
-    #     ((i++))
-    #     echo "$i) $v"
-    # done
-    # echo
-
+    local index=1 option
+    for option in "$@"; do
+        printf '  %2d) %s\n' "$index" "$option"
+        ((index++))
+    done
 }
 
 is_test() {
@@ -255,7 +251,7 @@ ask() {
         ;;
     get_config_file)
         is_tmp_list=("${is_all_json[@]}")
-        is_opt_msg="\nSelect a configuration:\n"
+        is_opt_msg="\nSelect a config:\n"
         is_ask_set=is_config_file
         ;;
     mainmenu)
@@ -265,7 +261,7 @@ ask() {
         ;;
     esac
     msg $is_opt_msg
-    [[ ! $is_opt_input_msg ]] && is_opt_input_msg="Choose [\e[91m1-${#is_tmp_list[@]}\e[0m]:"
+    [[ ! $is_opt_input_msg ]] && is_opt_input_msg="\nSelect [1-${#is_tmp_list[@]}]: "
     [[ $is_tmp_list ]] && show_list "${is_tmp_list[@]}"
     while :; do
         echo -ne $is_opt_input_msg
@@ -354,7 +350,7 @@ create() {
         [[ $is_caddy && $host && ! $is_no_auto_tls ]] && {
             create caddy $net
         }
-        # The installer starts the service after writing both configuration files.
+        # The installer starts the service after writing both config files.
         if [[ ! $is_new_install ]]; then
             manage restart &
         fi
@@ -363,7 +359,7 @@ create() {
         is_tls=tls
         is_client=1
         get info $2
-        [[ ! $is_client_id_json ]] && err "($is_config_name) does not support client configuration generation."
+        [[ ! $is_client_id_json ]] && err "($is_config_name) does not support generating client configs."
         is_new_json=$(jq '{outbounds:[{tag:'\"$is_config_name\"',protocol:'\"$is_protocol\"','"$is_client_id_json"','"$is_stream"'}]}' <<<{})
         msg
         jq <<<$is_new_json
@@ -663,7 +659,7 @@ del() {
     [[ ! $is_config_file ]] && get info $1
     if [[ $is_config_file ]]; then
         if [[ $is_main_start && ! $is_no_del_msg ]]; then
-            msg "\nDelete this configuration file?: $is_config_file"
+            msg "\nDelete this config file?: $is_config_file"
             pause
         fi
         rm -rf $is_conf_dir/"$is_config_file"
@@ -683,7 +679,7 @@ del() {
         }
     fi
     if [[ ! $(ls $is_conf_dir | grep .json) && ! $is_change ]]; then
-        warn "The configuration directory is empty after deleting the last configuration."
+        warn "The config directory is empty after deleting the last config."
         is_conf_dir_empty=1
     fi
     unset is_dont_get_ip
@@ -900,7 +896,7 @@ add() {
     [[ $1 && ! $is_change ]] && {
         msg "\nUsing protocol: $is_new_protocol"
         # err msg tips
-        is_err_tips="\n\nUse: $(_green hy add $1 $is_add_opts) to add $is_new_protocol configuration"
+        is_err_tips="\n\nUse: $(_green hy add $1 $is_add_opts) to add $is_new_protocol config"
     }
 
     # remove old protocol args
@@ -924,7 +920,7 @@ add() {
 
     # no-auto-tls only use h2,ws,grpc
     if [[ $is_no_auto_tls && ! $is_use_tls ]]; then
-        err "$is_new_protocol does not support manual TLS configuration."
+        err "$is_new_protocol does not support manual TLS setup."
     fi
 
     # prefer args.
@@ -1102,7 +1098,7 @@ get() {
         [[ ! $is_file_str ]] && is_file_str='.json$'
         # is_all_json=("$(ls $is_conf_dir | grep -E $is_file_str)")
         readarray -t is_all_json <<<"$(ls $is_conf_dir | grep -E -i "$is_file_str" | sed '/dynamic-port-.*-link/d' | head -233)" # limit max 233 lines for show.
-        [[ ! $is_all_json ]] && err "Could not find the configuration file: $2"
+        [[ ! $is_all_json ]] && err "Could not find the config file: $2"
         [[ ${#is_all_json[@]} -eq 1 ]] && is_config_file=$is_all_json && is_auto_get_config=1
         [[ ! $is_config_file ]] && {
             [[ $is_dont_auto_exit ]] && return
@@ -1428,11 +1424,11 @@ info() {
         ;;
     hy*)
         is_can_change=(0 1 4)
-        is_info_show=(0 1 2 10 8 9 20)
+        is_info_show=(0 1 2 10 8 9 20 22)
         # fix xray core for client use.
         is_sha256=$(openssl x509 -noout -fingerprint -sha256 -in $is_core_dir/bin/tls.cer | sed 's/.*=//;s/://g')
         is_url="$is_protocol://$password@$is_addr:$port?alpn=h3&insecure=1&allowInsecure=1&pinSHA256=$is_sha256#Hydrogen-$net-$is_addr"
-        is_info_str=($is_protocol $is_addr $port $password tls h3 "true (certificate pin(SHA-256): $is_sha256)")
+        is_info_str=("$is_protocol" "$is_addr" "$port" "$password" tls h3 true "$is_sha256")
         ;;
     tuic)
         is_insecure=1
@@ -1481,21 +1477,21 @@ info() {
         ;;
     esac
     [[ $is_dont_show_info || $is_gen || $is_dont_auto_exit ]] && return # dont show info
-    msg "-------------- $is_config_name -------------"
+    local i label width=0
+    for i in "${is_info_show[@]}"; do
+        label=${info_list[$i]}
+        (( ${#label} > width )) && width=${#label}
+    done
+    printf '\n%s\n%s\n' "${is_config_name%.json}" '----------------------------------------'
     for ((i = 0; i < ${#is_info_show[@]}; i++)); do
-        a=${info_list[${is_info_show[$i]}]}
-        if [[ ${#a} -eq 11 || ${#a} -ge 13 ]]; then
-            tt='\t'
-        else
-            tt='\t\t'
-        fi
-        msg "$a $tt= \e[${is_color}m${is_info_str[$i]}\e[0m"
+        label=${info_list[${is_info_show[$i]}]}
+        printf '  %-*s  %s\n' "$width" "$label" "${is_info_str[$i]}"
     done
     if [[ $is_new_install ]]; then
         warn "Upstream setup documentation: $(msg_ul https://233boy.com/$is_core/$is_core-script/)"
     fi
     if [[ $is_url ]]; then
-        msg "------------- ${info_list[12]} -------------"
+        printf '\nShare URL\n'
         msg "\e[4;${is_color}m${is_url}\e[0m"
         [[ $is_insecure ]] && {
             warn "Some clients require enabling allowInsecure manually. Keep certificate pinning enabled when supported."
@@ -1515,8 +1511,6 @@ footer_msg() {
     [[ $is_core_stop && ! $is_new_json ]] && warn "$is_core_name is stopped."
     [[ $is_caddy_stop && $host ]] && warn "Caddy is stopped."
     unset c n m s b
-    msg "------------- END -------------"
-    msg "Upstream documentation: $(msg_ul https://233boy.com/$is_core/$is_core-script/)"
 }
 
 # URL or qrcode
@@ -1611,9 +1605,9 @@ update() {
 
 # main menu; if no prefer args.
 is_main_menu() {
-    msg "\n------------- Hydrogen $is_sh_ver | based on $author/sing-box -------------"
-    msg "$is_core_name $is_core_ver: $is_core_status"
-    msg "Upstream chat: $(msg_ul https://t.me/tg233boy)"
+    printf '\nHydrogen %s\n%s\n' "$is_sh_ver" '----------------------------------------'
+    msg "$is_core_name $is_core_ver  |  $is_core_status"
+    printf '\n'
     is_main_start=1
     ask mainmenu
     case $REPLY in
@@ -1637,41 +1631,42 @@ is_main_menu() {
     6)
         is_tmp_list=("Update core" "Update script")
         [[ $is_caddy ]] && is_tmp_list+=("Update Caddy")
-        ask list is_do_update null "\nChooseUpdate:\n"
+        ask list is_do_update null "\nChoose an update:\n"
         update $REPLY
         ;;
     7)
         uninstall
         ;;
     8)
+        load bbr.sh
+        _try_enable_bbr
+        ;;
+    9)
         msg
         load help.sh
         show_help
         ;;
-    9)
-        ask list is_do_other "BBR Logs Test-run Reinstall DNS"
+    10)
+        is_tmp_list=("View logs" "Test run" "Reinstall" "Configure DNS")
+        ask list is_do_other
         case $REPLY in
         1)
-            load bbr.sh
-            _try_enable_bbr
-            ;;
-        2)
             load log.sh
             log_set
             ;;
-        3)
+        2)
             get test-run
             ;;
-        4)
+        3)
             get reinstall
             ;;
-        5)
+        4)
             load dns.sh
             dns_set
             ;;
         esac
         ;;
-    10)
+    11)
         load help.sh
         about
         ;;

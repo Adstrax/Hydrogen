@@ -435,7 +435,7 @@ main() {
     mkdir -p $is_log_dir
 
     # show a tips msg
-    msg ok "Generating configuration..."
+    msg ok "Generating Hysteria 2 config..."
 
     # create service
     load systemd.sh
@@ -449,7 +449,7 @@ main() {
     # Create the initial Hysteria 2 configuration and verify startup.
     add hy2
     if ! "$is_core_bin" check -c "$is_config_json" -C "$is_conf_dir"; then
-        msg err "Generated configuration failed validation."
+        msg err "The generated config failed validation."
         exit_and_del_tmpdir
     fi
     if [[ $is_systemd ]]; then
