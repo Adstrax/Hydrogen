@@ -23,7 +23,10 @@ jobs:
           bash install.sh --help
       - name: Install and verify the service
         run: |
-          sudo bash install.sh --local-install > "$RUNNER_TEMP/hydrogen-install.log" 2>&1
+          if ! sudo bash install.sh --local-install --core-version v1.14.7 > "$RUNNER_TEMP/hydrogen-install.log" 2>&1; then
+            grep -E 'Hydrogen|Starting installation|local files|Downloading|Could not|Installation failed|dependency|dependencies|archive|systemctl|systemd|service' "$RUNNER_TEMP/hydrogen-install.log" | grep -v '://' || true
+            exit 1
+          fi
           sudo systemctl is-active --quiet hydrogen
           sudo hy help | grep -F 'Usage: hy'
           sudo hy version | grep -F Hydrogen
