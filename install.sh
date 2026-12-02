@@ -20,8 +20,8 @@ _yellow() { echo -e ${yellow}$@${none}; }
 _magenta() { echo -e ${magenta}$@${none}; }
 _red_bg() { echo -e "\e[41m$@${none}"; }
 
-is_err=$(_red_bg 错误!)
-is_warn=$(_red_bg 警告!)
+is_err=$(_red_bg Error!)
+is_warn=$(_red_bg Warning!)
 
 err() {
     echo -e "\n$is_err $@\n" && exit 1
@@ -31,18 +31,31 @@ warn() {
     echo -e "\n$is_warn $@\n"
 }
 
-# root
-[[ $EUID != 0 ]] && err "当前非 ${yellow}ROOT用户.${none}"
+# show help msg
+show_help() {
+    echo -e "Usage: $0 [-f xxx | -l | -p xxx | -v xxx | -h]"
+    echo -e "  -f, --core-file <path>          Custom sing-box file path, e.g., -f /root/sing-box-linux-amd64.tar.gz"
+    echo -e "  -l, --local-install             Install from the local checkout"
+    echo -e "  -p, --proxy <addr>              Download through a proxy, e.g., -p http://127.0.0.1:2333"
+    echo -e "  -v, --core-version <ver>        Custom sing-box version, e.g., -v v1.8.13"
+    echo -e "  -h, --help                      Show this help\n"
+
+    exit 0
+}
+
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then
+    show_help
+fi
 
 # apt-get, yum, zypper or apk
 cmd=$(type -P apt-get || type -P yum || type -P zypper || type -P apk)
-[[ ! $cmd ]] && err "此脚本仅支持 ${yellow}(Ubuntu or Debian or CentOS or SUSE or Alpine)${none}."
+[[ ! $cmd ]] && err "This installer only supports ${yellow}(Ubuntu or Debian or CentOS or SUSE or Alpine)${none}."
 
 # systemd or openrc
 is_systemd=$(type -P systemctl)
 is_openrc=$(type -P rc-service)
 [[ ! $is_systemd && ! $is_openrc ]] && {
-    err "此系统缺少 ${yellow}(systemctl 或 rc-service)${none}, 请安装 systemd 或确认 OpenRC 已启用."
+    err "This system is missing ${yellow}(systemctl or rc-service)${none}, Install systemd or enable OpenRC."
 }
 
 # wget installed or none
@@ -57,20 +70,21 @@ amd64 | x86_64)
     is_arch=arm64
     ;;
 *)
-    err "此脚本仅支持 64 位系统..."
+    err "Only 64-bit systems are supported."
     ;;
 esac
 
 is_core=sing-box
 is_core_name=sing-box
-is_core_dir=/etc/$is_core
+is_core_dir=/etc/hydrogen
 is_core_bin=$is_core_dir/bin/$is_core
 is_core_repo=SagerNet/$is_core
 is_conf_dir=$is_core_dir/conf
-is_log_dir=/var/log/$is_core
-is_sh_bin=/usr/local/bin/$is_core
+is_log_dir=/var/log/hydrogen
+is_sh_bin=/usr/local/bin/hy
+is_service=hydrogen
 is_sh_dir=$is_core_dir/sh
-is_sh_repo=$author/$is_core
+is_sh_repo=Adstrax/Hydrogen
 is_pkg="wget tar bash"
 # Alpine: gcompat provides glibc compatibility for prebuilt binaries
 [[ $cmd =~ apk ]] && is_pkg="$is_pkg gcompat jq"
@@ -124,18 +138,6 @@ msg() {
     echo -e "${color}$(date +'%T')${none}) ${2}"
 }
 
-# show help msg
-show_help() {
-    echo -e "Usage: $0 [-f xxx | -l | -p xxx | -v xxx | -h]"
-    echo -e "  -f, --core-file <path>          自定义 $is_core_name 文件路径, e.g., -f /root/$is_core-linux-amd64.tar.gz"
-    echo -e "  -l, --local-install             本地获取安装脚本, 使用当前目录"
-    echo -e "  -p, --proxy <addr>              使用代理下载, e.g., -p http://127.0.0.1:2333"
-    echo -e "  -v, --core-version <ver>        自定义 $is_core_name 版本, e.g., -v v1.8.13"
-    echo -e "  -h, --help                      显示此帮助界面\n"
-
-    exit 0
-}
-
 # install dependent pkg
 install_pkg() {
     cmd_not_found=
@@ -144,7 +146,7 @@ install_pkg() {
     done
     if [[ $cmd_not_found ]]; then
         pkg=$(echo $cmd_not_found | sed 's/,/ /g')
-        msg warn "安装依赖包 >${pkg}"
+        msg warn "Installing dependencies >${pkg}"
         if [[ $cmd =~ apk ]]; then
             apk update &>/dev/null
             apk add $pkg &>/dev/null
@@ -178,7 +180,7 @@ download() {
         ;;
     sh)
         link=https://github.com/${is_sh_repo}/releases/latest/download/code.tar.gz
-        name="$is_core_name 脚本"
+        name="$is_core_name script"
         tmpfile=$tmpsh
         is_ok=$is_sh_ok
         ;;
@@ -191,7 +193,7 @@ download() {
     esac
 
     [[ $link ]] && {
-        msg warn "下载 ${name} > ${link}"
+        msg warn "Downloading ${name} > ${link}"
         if _wget -t 3 -q -c $link -O $tmpfile; then
             mv -f $tmpfile $is_ok
         fi
@@ -208,11 +210,11 @@ get_ip() {
 check_status() {
     # dependent pkg install fail
     [[ ! -f $is_pkg_ok ]] && {
-        msg err "安装依赖包失败"
+        msg err "Dependency installation failed"
         if [[ $cmd =~ apk ]]; then
-            msg err "请尝试手动安装依赖包: apk update; apk add $is_pkg"
+            msg err "Install the dependencies manually: apk update; apk add $is_pkg"
         else
-            msg err "请尝试手动安装依赖包: $cmd update -y; $cmd install -y $is_pkg"
+            msg err "Install the dependencies manually: $cmd update -y; $cmd install -y $is_pkg"
         fi
         is_fail=1
     }
@@ -220,15 +222,15 @@ check_status() {
     # download file status
     if [[ $is_wget ]]; then
         [[ ! -f $is_core_ok ]] && {
-            msg err "下载 ${is_core_name} 失败"
+            msg err "Could not download ${is_core_name}"
             is_fail=1
         }
         [[ ! -f $is_sh_ok ]] && {
-            msg err "下载 ${is_core_name} 脚本失败"
+            msg err "Could not download Hydrogen"
             is_fail=1
         }
         [[ ! -f $is_jq_ok ]] && {
-            msg err "下载 jq 失败"
+            msg err "Could not download jq"
             is_fail=1
         }
     else
@@ -255,30 +257,30 @@ pass_args() {
         case $1 in
         -f | --core-file)
             [[ -z $2 ]] && {
-                err "($1) 缺少必需参数, 正确使用示例: [$1 /root/$is_core-linux-amd64.tar.gz]"
+                err "($1) requires an argument, for example: [$1 /root/$is_core-linux-amd64.tar.gz]"
             } || [[ ! -f $2 ]] && {
-                err "($2) 不是一个常规的文件."
+                err "($2) is not a regular file."
             }
             is_core_file=$2
             shift 2
             ;;
         -l | --local-install)
-            [[ ! -f ${PWD}/src/core.sh || ! -f ${PWD}/$is_core.sh ]] && {
-                err "当前目录 (${PWD}) 非完整的脚本目录."
+            [[ ! -f ${PWD}/src/core.sh || ! -f ${PWD}/hy.sh ]] && {
+                err "Current directory (${PWD}) does not contain a complete checkout."
             }
             local_install=1
             shift 1
             ;;
         -p | --proxy)
             [[ -z $2 ]] && {
-                err "($1) 缺少必需参数, 正确使用示例: [$1 http://127.0.0.1:2333 or -p socks5://127.0.0.1:2333]"
+                err "($1) requires an argument, for example: [$1 http://127.0.0.1:2333 or -p socks5://127.0.0.1:2333]"
             }
             proxy=$2
             shift 2
             ;;
         -v | --core-version)
             [[ -z $2 ]] && {
-                err "($1) 缺少必需参数, 正确使用示例: [$1 v1.8.13]"
+                err "($1) requires an argument, for example: [$1 v1.8.13]"
             }
             is_core_ver=v${2//v/}
             shift 2
@@ -287,13 +289,13 @@ pass_args() {
             show_help
             ;;
         *)
-            echo -e "\n${is_err} ($@) 为未知参数...\n"
+            echo -e "\n${is_err} ($@) is an unknown argument.\n"
             show_help
             ;;
         esac
     done
     [[ $is_core_ver && $is_core_file ]] && {
-        err "无法同时自定义 ${is_core_name} 版本和 ${is_core_name} 文件."
+        err "Cannot combine a custom ${is_core_name} version with ${is_core_name} file."
     }
 }
 
@@ -301,9 +303,8 @@ pass_args() {
 exit_and_del_tmpdir() {
     rm -rf $tmpdir
     [[ ! $1 ]] && {
-        msg err "哦豁.."
-        msg err "安装过程出现错误..."
-        echo -e "反馈问题) https://github.com/${is_sh_repo}/issues"
+        msg err "Installation failed."
+        echo -e "Report issues at https://github.com/${is_sh_repo}/issues"
         echo
         exit 1
     }
@@ -314,34 +315,33 @@ exit_and_del_tmpdir() {
 main() {
 
     # check old version
-    [[ -f $is_sh_bin && -d $is_core_dir/bin && -d $is_sh_dir && -d $is_conf_dir ]] && {
-        err "检测到脚本已安装, 如需重装请使用${green} ${is_core} reinstall ${none}命令."
-    }
-
-    # check parameters
-    [[ $# -gt 0 ]] && pass_args $@
+    [[ $EUID != 0 ]] && err "Run this installer as root."
+    [[ $# -gt 0 ]] && pass_args "$@"
+    if [[ -e $is_sh_bin || -L $is_sh_bin || -e $is_core_dir ]]; then
+        err "Hydrogen or an existing hy command was found. Use hy update sh for an installed copy."
+    fi
 
     # show welcome msg
     clear
     echo
-    echo "........... $is_core_name script by $author .........."
+    echo "........... Hydrogen | based on $author/sing-box .........."
     echo
 
     # start installing...
-    msg warn "开始安装..."
-    [[ $is_core_ver ]] && msg warn "${is_core_name} 版本: ${yellow}$is_core_ver${none}"
-    [[ $proxy ]] && msg warn "使用代理: ${yellow}$proxy${none}"
+    msg warn "Starting installation..."
+    [[ $is_core_ver ]] && msg warn "${is_core_name} version: ${yellow}$is_core_ver${none}"
+    [[ $proxy ]] && msg warn "Using proxy: ${yellow}$proxy${none}"
     # create tmpdir
     mkdir -p $tmpdir
     # if is_core_file, copy file
     [[ $is_core_file ]] && {
         cp -f $is_core_file $is_core_ok
-        msg warn "${yellow}${is_core_name} 文件使用 > $is_core_file${none}"
+        msg warn "${yellow}${is_core_name} archive > $is_core_file${none}"
     }
     # local dir install sh script
     [[ $local_install ]] && {
         >$is_sh_ok
-        msg warn "${yellow}本地获取安装脚本 > $PWD ${none}"
+        msg warn "${yellow}Using local files from > $PWD ${none}"
     }
 
     if [[ $is_systemd ]]; then
@@ -386,18 +386,18 @@ main() {
         mkdir -p $tmpdir/testzip
         tar zxf $is_core_ok --strip-components 1 -C $tmpdir/testzip &>/dev/null
         [[ $? != 0 ]] && {
-            msg err "${is_core_name} 文件无法通过测试."
+            msg err "${is_core_name} archive failed validation."
             exit_and_del_tmpdir
         }
         [[ ! -f $tmpdir/testzip/$is_core ]] && {
-            msg err "${is_core_name} 文件无法通过测试."
+            msg err "${is_core_name} archive failed validation."
             exit_and_del_tmpdir
         }
     fi
 
     # get server ip.
     [[ ! $ip ]] && {
-        msg err "获取服务器 IP 失败."
+        msg err "Could not determine the server IP."
         exit_and_del_tmpdir
     }
 
@@ -406,7 +406,7 @@ main() {
 
     # copy sh file or unzip sh zip file.
     if [[ $local_install ]]; then
-        cp -rf $PWD/* $is_sh_dir
+        cp -r "$PWD/src" "$PWD/install.sh" "$PWD/hy.sh" "$PWD/LICENSE" "$PWD/README.md" "$is_sh_dir/" || exit_and_del_tmpdir
     else
         tar zxf $is_sh_ok -C $is_sh_dir
     fi
@@ -420,42 +420,41 @@ main() {
         tar zxf $is_core_ok --strip-components 1 -C $is_core_dir/bin
     fi
 
-    # add alias
-    echo "alias sb=$is_sh_bin" >>/root/.bashrc
-    echo "alias $is_core=$is_sh_bin" >>/root/.bashrc
-
-    # core command
-    ln -sf $is_sh_dir/$is_core.sh $is_sh_bin
-    ln -sf $is_sh_dir/$is_core.sh ${is_sh_bin/$is_core/sb}
+    # Install the Hydrogen command.
+    ln -s "$is_sh_dir/hy.sh" "$is_sh_bin" || exit_and_del_tmpdir
 
     # jq
     [[ $jq_not_found ]] && mv -f $is_jq_ok /usr/bin/jq
 
     # chmod
-    chmod +x $is_core_bin $is_sh_bin /usr/bin/jq ${is_sh_bin/$is_core/sb}
+    chmod +x $is_core_bin $is_sh_bin /usr/bin/jq
 
     # create log dir
     mkdir -p $is_log_dir
 
     # show a tips msg
-    msg ok "生成配置文件..."
+    msg ok "Generating configuration..."
 
     # create service
     load systemd.sh
     is_new_install=1
-    install_service $is_core &>/dev/null
+    install_service "$is_service" || exit_and_del_tmpdir
 
     # create condf dir
     mkdir -p $is_conf_dir
 
     load core.sh
-    # create a config
+    # Create the initial Hysteria 2 configuration and verify startup.
     add hy2
-    # wait for background tasks (e.g., OpenRC service start)
     wait
+    if [[ $is_systemd ]]; then
+        systemctl is-active --quiet "$is_service" || exit_and_del_tmpdir
+    else
+        rc-service "$is_service" status >/dev/null || exit_and_del_tmpdir
+    fi
     # remove tmp dir and exit.
     exit_and_del_tmpdir ok
 }
 
 # start.
-main $@
+main "$@"

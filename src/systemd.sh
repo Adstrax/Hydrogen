@@ -12,11 +12,11 @@ install_service() {
 
 install_service_systemd() {
     case $1 in
-    $is_core)
+    $is_service)
         is_doc_site=https://sing-box.sagernet.org/
-        cat >/lib/systemd/system/$is_core.service <<<"
+        cat >/etc/systemd/system/$is_service.service <<<"
 [Unit]
-Description=$is_core_name Service
+Description=Hydrogen (sing-box)
 Documentation=$is_doc_site
 After=network.target nss-lookup.target
 
@@ -71,8 +71,8 @@ WantedBy=multi-user.target"
 
 install_service_openrc() {
     case $1 in
-    $is_core)
-        cat >/etc/init.d/$is_core <<EOF
+    $is_service)
+        cat >/etc/init.d/$is_service <<EOF
 #!/sbin/openrc-run
 
 name="$is_core_name"
@@ -82,8 +82,8 @@ command="$is_core_bin"
 command_args="run -c $is_config_json -C $is_conf_dir"
 command_background=true
 pidfile="/run/\${RC_SVCNAME}.pid"
-output_log="/var/log/$is_core/access.log"
-error_log="/var/log/$is_core/error.log"
+output_log="$is_log_dir/access.log"
+error_log="$is_log_dir/error.log"
 
 supervisor=supervise-daemon
 
@@ -92,7 +92,7 @@ depend() {
     after firewall
 }
 EOF
-        chmod +x /etc/init.d/$is_core
+        chmod +x /etc/init.d/$is_service
         ;;
     caddy)
         cat >/etc/init.d/caddy <<EOF

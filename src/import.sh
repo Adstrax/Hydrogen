@@ -4,7 +4,7 @@ is_xray_conf=/etc/xray/conf
 is_v2ray_conf=/etc/v2ray/conf
 in_conf() {
     is_conf_args=$(jq '.inbounds[0]|.protocol,.port,(.settings|(.clients[0]|.id,.password),.method,.password,.port,.address,(.accounts[0]|.user,.pass)),(.streamSettings|.network,.security,.tcpSettings.header.type,(.wsSettings|.path,.headers.Host),(.httpSettings|.path,.host[0]),(.realitySettings|.serverNames[0],.publicKey,.privateKey))' $1)
-    [[ $? != 0 ]] && warn "无法读取此文件: $1" && return
+    [[ $? != 0 ]] && warn "Could not read this file: $1" && return
     is_up_var_set=(null is_protocol port uuid trojan_password ss_method ss_password door_port door_addr is_socks_user is_socks_pass net is_reality net_type ws_path ws_host h2_path h2_host is_servername is_public_key is_private_key)
     i=0
     for v in $(sed 's/""/null/g;s/"//g' <<<"$is_conf_args"); do
@@ -28,26 +28,26 @@ in_conf() {
         vmess | vless)
             [[ $net_type == "http" ]] && {
                 net=http
-                is_tips_msg="新配置文件名: (VMess-HTTP-$port.json)"
+                is_tips_msg="New configuration file: (VMess-HTTP-$port.json)"
             }
             [[ $is_reality == "reality" ]] && net=reality
             add $net
             ;;
         dokodemo-door)
             add door
-            is_tips_msg="新配置文件名: (Direct-$port.json)"
+            is_tips_msg="New configuration file: (Direct-$port.json)"
             ;;
         *socks*)
             add $is_protocol
             ;;
         *)
             is_not_in_conf=1
-            msg "不支持导入 $1"
+            msg "Cannot import $1"
             ;;
 
         esac
     fi
-    [[ ! $is_not_in_conf ]] && msg "导入: $1 $is_tips_msg" && rm $1
+    [[ ! $is_not_in_conf ]] && msg "Imported: $1 $is_tips_msg" && rm $1
 }
 is_change=1
 is_dont_auto_exit=1
@@ -63,7 +63,7 @@ fi
 [[ $is_xray_in ]] && xray stop
 [[ $is_v2ray_in ]] && v2ray stop
 if [[ ${is_list[@]} ]]; then
-    msg "开始导入配置..."
+    msg "Importing configurations..."
     for i in ${is_list[@]}; do
         in_conf $i &
     done
@@ -75,5 +75,5 @@ if [[ ${is_list[@]} ]]; then
     [[ ${is_list[@],,} =~ "tls" && $is_caddy ]] && manage restart caddy &
 
 else
-    err "没有找到可导入的配置..."
+    err "No importable configurations found."
 fi

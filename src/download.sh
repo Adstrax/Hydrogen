@@ -5,7 +5,7 @@ get_latest_version() {
         url="https://api.github.com/repos/${is_core_repo}/releases/latest?v=$RANDOM"
         ;;
     sh)
-        name="$is_core_name 脚本"
+        name=Hydrogen
         url="https://api.github.com/repos/$is_sh_repo/releases/latest?v=$RANDOM"
         ;;
     caddy)
@@ -15,7 +15,7 @@ get_latest_version() {
     esac
     latest_ver=$(_wget -qO- $url | grep tag_name | grep -E -o 'v([0-9.]+)')
     [[ ! $latest_ver ]] && {
-        err "获取 ${name} 最新版本失败."
+        err "Could not retrieve the latest ${name} version."
     }
     unset name url
 }
@@ -38,12 +38,12 @@ download() {
         chmod +x $is_core_bin
         ;;
     sh)
-        name="$is_core_name 脚本"
+        name=Hydrogen
         tmpfile=$tmpdir/sh.tar.gz
         link="https://github.com/${is_sh_repo}/releases/download/${latest_ver}/code.tar.gz"
         download_file
-        tar zxf $tmpfile -C $is_sh_dir
-        chmod +x $is_sh_bin ${is_sh_bin/$is_core/sb}
+        tar zxf "$tmpfile" -C "$is_sh_dir" || err "Could not unpack the Hydrogen release."
+        chmod +x "$is_sh_bin" || err "Could not make hy executable."
         ;;
     caddy)
         name="Caddy"
@@ -62,6 +62,6 @@ download() {
 download_file() {
     if ! _wget -t 5 -c $link -O $tmpfile; then
         rm -rf $tmpdir
-        err "\n下载 ${name} 失败.\n"
+        err "\nCould not download ${name}.\n"
     fi
 }
