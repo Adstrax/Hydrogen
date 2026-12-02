@@ -1,0 +1,51 @@
+name: Validate and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Bash syntax
+        run: |
+          for script in install.sh hy.sh src/*.sh; do
+            bash -n "$script" || exit 1
+          done
+          bash install.sh --help
+      - name: Install and verify the service
+        run: |
+          if ! sudo bash install.sh --local-install --core-version v1.14.7 > "$RUNNER_TEMP/hydrogen-install.log" 2>&1; then
+            tail -n 35 "$RUNNER_TEMP/hydrogen-install.log" | grep -Eiv 'password|fingerprint|certificate pin|://|private key|secret|pinsha' || true
+            exit 1
+          fi
+          sudo systemctl is-active --quiet hydrogen
+          sudo hy help | grep -F 'Usage: hy'
+          sudo hy version | grep -F Hydrogen
+          config=$(sudo find /etc/hydrogen/conf -name 'Hysteria2-*.json' -printf '%f\n' | head -n 1)
+          test -n "$config"
+          sudo hy url "${config%.json}" 192.0.2.10 | grep -q '@192.0.2.10:'
+          sudo hy url "${config%.json}" 2001:db8::10 | grep -qF '@[2001:db8::10]:'
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -Fx "is_sh_ver=$GITHUB_REF_NAME" hy.sh
+          tar -czf code.tar.gz install.sh hy.sh src LICENSE README.md
+          gh release create "$GITHUB_REF_NAME" install.sh code.tar.gz --verify-tag --generate-notes
