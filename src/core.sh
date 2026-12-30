@@ -42,6 +42,7 @@ mainmenu=(
     "Update"
     "Uninstall"
     "Enable BBR"
+    "Chain proxy"
     "Help"
     "Other"
     "About"
@@ -689,7 +690,7 @@ del() {
             }
         }
     fi
-    if [[ ! $(ls $is_conf_dir | grep .json) && ! $is_change ]]; then
+    if [[ ! $(ls "$is_conf_dir" | grep -vxF hydrogen-chain.json | grep .json) && ! $is_change ]]; then
         warn "The config directory is empty after deleting the last config."
         is_conf_dir_empty=1
     fi
@@ -1108,7 +1109,7 @@ get() {
         is_file_str=$2
         [[ ! $is_file_str ]] && is_file_str='.json$'
         # is_all_json=("$(ls $is_conf_dir | grep -E $is_file_str)")
-        readarray -t is_all_json <<<"$(ls $is_conf_dir | grep -E -i "$is_file_str" | sed '/dynamic-port-.*-link/d' | head -233)" # limit max 233 lines for show.
+        readarray -t is_all_json <<<"$(ls "$is_conf_dir" | grep -vxF hydrogen-chain.json | grep -E -i "$is_file_str" | sed '/dynamic-port-.*-link/d' | head -233)" # limit max 233 lines for show.
         [[ ! $is_all_json ]] && err "Could not find the config file: $2"
         [[ ${#is_all_json[@]} -eq 1 ]] && is_config_file=$is_all_json && is_auto_get_config=1
         [[ ! $is_config_file ]] && {
@@ -1498,6 +1499,10 @@ info() {
         label=${info_list[${is_info_show[$i]}]}
         printf '  %-*s  %s\n' "$width" "$label" "${is_info_str[$i]}"
     done
+    if [[ -f $is_conf_dir/hydrogen-chain.json ]]; then
+        printf '  %-*s  %s\n' "$width" "Chain proxy" "Enabled"
+        printf '  %-*s  %s\n' "$width" "Second hop" "$(jq -r '.outbounds[0].server // .endpoints[0].peers[0].address' "$is_conf_dir/hydrogen-chain.json")"
+    fi
     if [[ $net == hysteria2 ]]; then
         printf '%s\n' '-------------------------------------------------'
     fi
@@ -1657,11 +1662,15 @@ is_main_menu() {
         _try_enable_bbr
         ;;
     9)
+        load chain.sh
+        chain
+        ;;
+    10)
         msg
         load help.sh
         show_help
         ;;
-    10)
+    11)
         is_tmp_list=("View logs" "Test run" "Reinstall" "Configure DNS")
         ask list is_do_other
         case $REPLY in
@@ -1681,7 +1690,7 @@ is_main_menu() {
             ;;
         esac
         ;;
-    11)
+    12)
         load help.sh
         about
         ;;
@@ -1691,6 +1700,10 @@ is_main_menu() {
 # check prefer args, if not exist prefer args and show main menu
 main() {
     case $1 in
+    chain)
+        load chain.sh
+        chain "${@:2}"
+        ;;
     a | add | gen | no-auto-tls)
         [[ $1 == 'gen' ]] && is_gen=1
         [[ $1 == 'no-auto-tls' ]] && is_no_auto_tls=1
@@ -1731,7 +1744,7 @@ main() {
         fix-all)
             is_dont_auto_exit=1
             msg
-            for v in $(ls $is_conf_dir | grep .json$ | sed '/dynamic-port-.*-link/d'); do
+            for v in $(ls "$is_conf_dir" | grep -vxF hydrogen-chain.json | grep .json$ | sed '/dynamic-port-.*-link/d'); do
                 msg "fix: $v"
                 change $v full
             done

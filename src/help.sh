@@ -10,6 +10,7 @@ show_help() {
         msg
         help_info=(
             "Basics:"
+            "   chain [add|enable|disable|test|status|remove|url]  Manage the residential exit"
             "   v, version                                      Show the current version"
             "   ip                                              Show the detected public IP address"
             "   pbk                                             Equivalent to hy generate reality-keypair"

@@ -85,7 +85,7 @@ is_sh_bin=/usr/local/bin/hy
 is_service=hydrogen
 is_sh_dir=$is_core_dir/sh
 is_sh_repo=Adstrax/Hydrogen
-is_pkg="wget tar bash"
+is_pkg="wget tar bash curl openssl"
 # Alpine: gcompat provides glibc compatibility for prebuilt binaries
 [[ $cmd =~ apk ]] && is_pkg="$is_pkg gcompat jq"
 is_config_json=$is_core_dir/config.json
