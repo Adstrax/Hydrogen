@@ -16,7 +16,9 @@ chain_status() {
         profile=$active
     fi
     printf '\n-------------- Chain status --------------\n'
-    printf '  %-20s %s\n' "Chain proxy" "$state"
+    local green=$'\033[32m' red=$'\033[31m' reset=$'\033[0m' color=$red
+    if [[ $state == Enabled ]]; then color=$green; fi
+    printf '  %-20s %b%s%b\n' "Chain proxy" "$color" "$state" "$reset"
     if [[ -f $profile ]]; then
         printf '  %-20s %s\n' "Relay ports" "$(jq -sr '[.[].inbounds[]? | .listen_port] | join(", ")' "$is_conf_dir"/*.json)"
         jq -r '(.outbounds[0] // .endpoints[0]) as $hop |
@@ -24,7 +26,10 @@ chain_status() {
             "  Protocol             \($hop.type)",
             "  Port                 \($hop.server_port // $hop.peers[0].port)",
             "  Outbound IP          \(.route.rules[0].strategy // "auto")"' "$profile"
-        printf '  %-20s %s\n' "Service" "$(chain_service is-active >/dev/null && echo Running || echo Stopped)"
+        local service=Stopped
+        chain_service is-active >/dev/null && service=Running
+        color=$red; [[ $service == Running ]] && color=$green
+        printf '  %-20s %b%s%b\n' "Service" "$color" "$service" "$reset"
     else
         echo '  Second hop           Unconfigured'
     fi
@@ -213,9 +218,8 @@ chain() (
     fi
     if [[ $action == menu ]]; then
         printf '\n-------------- Chain proxy --------------\n'
-        printf 'Paste B’s Hysteria 2 URL and press Enter, or press Enter for options.\n'
-        read -rs relay_link || return 1
-        printf '\n'
+        printf 'Paste the residential or next-hop node URL, then press Enter.\nPress Enter alone to open chain options.\n'
+        read -r relay_link || return 1
         if [[ $relay_link ]]; then
             chain import <<<"$relay_link"
             return

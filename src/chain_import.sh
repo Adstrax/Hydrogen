@@ -2,15 +2,14 @@
 # Retrieve the peer certificate before sending credentials and verify the digest.
 chain_import_profile() {
     local link server port sni digest remote cert_hash public_pin
-    read -rsp 'Paste residential Hysteria 2 URL: ' link || return 1
-    printf '\n'
+    read -rp 'Paste residential or next-hop node URL: ' link || return 1
     printf '%s\n' "$link" | python3 "$is_sh_dir/src/chain_uri.py" >"$work/parsed" || return 1
     unset link
     server=$(jq -r .server "$work/parsed") || return 1
     port=$(jq -r .port "$work/parsed") || return 1
     sni=$(jq -r .sni "$work/parsed") || return 1
     digest=$(jq -r .digest "$work/parsed") || return 1
-    if [[ $digest ]]; then
+    if [[ $(jq -r .type "$work/parsed") == hysteria2 && $digest ]]; then
         local args=(-quic -alpn h3 -showcerts)
         [[ $sni ]] && args+=(-servername "$sni")
         remote=$server
