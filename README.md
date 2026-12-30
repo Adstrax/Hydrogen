@@ -55,14 +55,17 @@ Connect v2rayN or v2rayNG to relay A. Hydrogen routes proxy requests received
 by A to an existing residential server B. All managed proxy inbounds share this
 setting. B needs a working server or WireGuard peer and an Internet exit.
 For two Hydrogen servers, install B first, leave its chain disabled, and allow
-its Hysteria 2 UDP port from A. Run `sudo hy chain pin` on B for the base64
-public key pin used by the wizard. The share URL's certificate fingerprint uses
-a different format.
+its Hysteria 2 UDP port from A. Copy B's complete Hysteria 2 share URL. On A,
+choose menu (9), paste the URL, and press Enter. Hydrogen parses it, verifies
+the pinned certificate over QUIC, tests the residential exit, and only then
+activates the chain and prints A's share URL. Any failure restores the previous
+configuration. The URL should contain `pinSHA256` so the certificate is checked
+before the password is used.
 
 On A, open `sudo hy` and choose (9), or use the commands below.
 
 ```bash
-sudo hy chain add
+sudo hy chain import
 sudo hy chain enable
 sudo hy chain status
 sudo hy chain test

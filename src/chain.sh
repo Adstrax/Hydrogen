@@ -103,6 +103,11 @@ chain_apply() {
     [[ -f $saved ]] && previous=$saved
     [[ -f $active ]] && previous=$active
     case $action in
+        import)
+            chain_service is-active >/dev/null || err "Start Hydrogen before importing."
+            chain_import_profile || return 1
+            target=$active
+            ;;
         add|configure)
             chain_configure || return 1
             [[ $previous == "$active" ]] && target=$active
@@ -125,6 +130,10 @@ chain_apply() {
         fi
     fi
     "$is_core_bin" check -c "$is_config_json" -C "$work/conf" || return 1
+    if [[ $action == import ]]; then
+        printf 'Checking the residential exit before switching...\n'
+        chain_preflight "$expected_exit" || return 1
+    fi
     if [[ $previous ]]; then
         cp "$previous" "$work/old" || return 1
     fi
@@ -138,13 +147,14 @@ chain_apply() {
         rm -f "$previous" || { [[ $target ]] && rm -f "$target"; return 1; }
     fi
     if (( running )); then
-        if ! chain_service restart || ! chain_service is-active >/dev/null; then
+        if ! chain_service restart || ! chain_service is-active >/dev/null ||
+            { [[ $action == import ]] && ! chain_test "$expected_exit"; }; then
             if [[ $previous ]]; then
                 mv -f "$work/old" "$previous" || err "Restore failed. Check the service configuration."
             fi
             [[ $target && $target != "$previous" ]] && rm -f "$target"
             chain_service restart || err "Could not restart the previous configuration."
-            err "Startup failed. Restored the previous configuration."
+            err "Service or exit verification failed. Restored the previous configuration."
         fi
     fi
     chain_status
@@ -152,8 +162,8 @@ chain_apply() {
 
 # Probe through the running relay's local Hysteria 2 listener and its real route.
 chain_test() (
-    local inbound proxy_port client_pid observed expected
-    [[ -f $active ]] || err "Enable chain proxy before testing."
+    local inbound proxy_port client_pid observed expected candidate=$2
+    [[ -f $active || $candidate ]] || err "Enable chain proxy before testing."
     chain_service is-active >/dev/null || err "Start Hydrogen first."
     inbound=$(jq -sc '[.[].inbounds[]? | select(.type=="hysteria2")][0] // empty' "$is_conf_dir"/*.json)
     [[ $inbound ]] || err "Add a Hysteria 2 inbound to run the exit test."
@@ -166,7 +176,11 @@ chain_test() (
         outbounds:[{type:"hysteria2",server:(if .listen=="::" then "::1" else "127.0.0.1" end),
         server_port:.listen_port,password:.users[0].password,tls:{enabled:true,insecure:true,alpn:["h3"]}}]
     }' <<<"$inbound" >"$work/client.json" || return 1
-    "$is_core_bin" run -c "$work/client.json" >"$work/probe.log" 2>&1 &
+    if [[ $candidate ]]; then
+        jq --slurpfile proxy "$work/client.json" '.inbounds=$proxy[0].inbounds' "$candidate" >"$work/preview.json" || return 1
+        candidate=$work/preview.json
+    fi
+    "$is_core_bin" run -c "${candidate:-$work/client.json}" >"$work/probe.log" 2>&1 &
     client_pid=$!
     trap 'kill "$client_pid" 2>/dev/null || true; wait "$client_pid" 2>/dev/null || true' EXIT
     local attempt
@@ -175,7 +189,7 @@ chain_test() (
         (exec 3<>"/dev/tcp/127.0.0.1/$proxy_port") 2>/dev/null && break
         sleep 0.1
     done
-    expected=$(jq -r '.outbounds[0].server // .endpoints[0].peers[0].address' "$active")
+    expected=$(jq -r '.outbounds[0].server // .endpoints[0].peers[0].address' "${candidate:-$active}")
     printf '\n-------------- Residential exit test --------------\n'
     printf '  Expected exit       %s\n' "${1:-$expected}"
     observed=$(curl -q -fsS --max-time 15 --noproxy '' --proxy "socks5h://127.0.0.1:$proxy_port" \
@@ -188,7 +202,8 @@ chain_test() (
 chain() (
     umask 077
     local active="$is_conf_dir/hydrogen-chain.json" saved="$is_core_dir/chain.disabled"
-    local action=${1:-menu} work confirm
+    local action=${1:-menu} work confirm expected_exit=$2
+    set -o pipefail
     if [[ $action == pin ]]; then
         set -o pipefail
         openssl x509 -in "$is_core_dir/bin/tls.cer" -pubkey -noout |
@@ -198,12 +213,20 @@ chain() (
     fi
     if [[ $action == menu ]]; then
         printf '\n-------------- Chain proxy --------------\n'
+        printf 'Paste B’s Hysteria 2 URL and press Enter, or press Enter for options.\n'
+        read -rs relay_link || return 1
+        printf '\n'
+        if [[ $relay_link ]]; then
+            chain import <<<"$relay_link"
+            return
+        fi
         show_list "Enable chain proxy" "Disable chain proxy" "Configure second hop" \
             "Test residential exit" "View chain status" "Remove second hop" "Show relay share URL"
         printf '%s\n' '-----------------------------------------'
         read -rp 'Select [1-7]: ' action || return 1
     fi
     case $action in
+        import) load chain_import.sh ;;
         5|status) chain_status; return ;;
         7|url) url_qr url "$2" "$3"; return ;;
         1|enable) action=enable ;;
@@ -215,7 +238,7 @@ chain() (
             [[ $confirm == [yY] ]] || return 1
             action=remove
             ;;
-        *) err "Usage: hy chain [add|enable|disable|test|status|remove|url|pin]" ;;
+        *) err "Usage: hy chain [import|add|enable|disable|test|status|remove|url|pin]" ;;
     esac
     work=$(mktemp -d "$is_core_dir/.chain.XXXXXXXX") || return 1
     trap 'rm -rf -- "$work"' EXIT
@@ -227,7 +250,9 @@ chain() (
     fi
     chain_apply "$action" || return 1
     exec 9>&-
-    if [[ $action == enable ]]; then
+    if [[ $action == import ]]; then
+        url_qr url 'Hysteria2-' "$3"
+    elif [[ $action == enable ]]; then
         url_qr url "$2" "$3"
     fi
 )
