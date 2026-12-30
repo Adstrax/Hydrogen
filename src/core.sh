@@ -163,13 +163,10 @@ show_list() {
     local index=1 option
     for option in "$@"; do
         if [[ $is_ask_set == is_main_pick ]]; then
-            case $index in
-                1) printf '\n-------------- Configs --------------\n' ;;
-                5) printf '\n------------ Management -------------\n' ;;
-                9) printf '\n--------------- Tools ---------------\n' ;;
-            esac
+            printf '%4s %s\n' "($index)" "$option"
+        else
+            printf '  %2d) %s\n' "$index" "$option"
         fi
-        printf '  %2d) %s\n' "$index" "$option"
         ((index++))
     done
 }
@@ -269,9 +266,12 @@ ask() {
     esac
     [[ $is_opt_msg ]] && msg "$is_opt_msg"
     [[ ! $is_opt_input_msg ]] && is_opt_input_msg="\nSelect [1-${#is_tmp_list[@]}]: "
+    if [[ $is_ask_set == is_main_pick ]]; then
+        printf '\n-------------- Configs --------------\n'
+    fi
     [[ $is_tmp_list ]] && show_list "${is_tmp_list[@]}"
     if [[ $is_ask_set == is_main_pick ]]; then
-        printf '\n-------------------------------------\n'
+        printf '%s\n' '-------------------------------------'
         is_opt_input_msg="Select [1-${#is_tmp_list[@]}]: "
     fi
     while :; do
@@ -1498,6 +1498,9 @@ info() {
         label=${info_list[${is_info_show[$i]}]}
         printf '  %-*s  %s\n' "$width" "$label" "${is_info_str[$i]}"
     done
+    if [[ $net == hysteria2 ]]; then
+        printf '%s\n' '-------------------------------------------------'
+    fi
     if [[ $is_new_install ]]; then
         warn "Upstream setup documentation: $(msg_ul https://233boy.com/$is_core/$is_core-script/)"
     fi
