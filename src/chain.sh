@@ -217,15 +217,16 @@ chain() (
         return
     fi
     if [[ $action == menu ]]; then
-        printf '\n-------------- Chain proxy --------------\n'
+        printf '\n'
         printf 'Paste the residential or next-hop node URL, then press Enter.\nPress Enter alone to open chain options.\n'
         read -r relay_link || return 1
         if [[ $relay_link ]]; then
             chain import <<<"$relay_link"
             return
         fi
-        show_list "Enable chain proxy" "Disable chain proxy" "Configure second hop" \
-            "Test residential exit" "View chain status" "Remove second hop" "Show relay share URL"
+        printf '%s\n' '-------------- Chain proxy --------------'
+        show_list "Enable chain proxy" "Disable chain proxy" "Configure chain proxy" \
+            "Test actual exit" "View chain status" "Remove chain proxy" "Show relay share URL"
         printf '%s\n' '-----------------------------------------'
         read -rp 'Select [1-7]: ' action || return 1
     fi
@@ -238,7 +239,7 @@ chain() (
         3|configure|add) action=add ;;
         4|test) action=test ;;
         6|remove)
-            read -rp 'Remove the second hop and restore direct access? [y/N]: ' confirm || return 1
+            read -rp 'Remove the chain proxy and restore direct access? [y/N]: ' confirm || return 1
             [[ $confirm == [yY] ]] || return 1
             action=remove
             ;;

@@ -1604,7 +1604,7 @@ update() {
     [[ $2 ]] && is_new_ver=v${2#v}
     [[ $is_run_ver == $is_new_ver && $3 != force ]] && {
         msg "\nThe requested $is_show_name version is already installed.\n"
-        exit
+        return
     }
     load download.sh
     if [[ $is_new_ver ]]; then
@@ -1613,7 +1613,7 @@ update() {
         get_latest_version $is_update_name
         [[ $is_run_ver == $latest_ver ]] && {
             msg "\n$is_show_name is already up to date.\n"
-            exit
+            return
         }
         msg "\nAvailable $is_show_name new version: $(_green $latest_ver)\n"
         is_new_ver=$latest_ver
@@ -1649,10 +1649,17 @@ is_main_menu() {
         msg "\nService action: $(_green $is_do_manage)\n"
         ;;
     6)
-        is_tmp_list=("Update core" "Update script")
+        is_tmp_list=("Update core" "Update script" "Update core & script")
         [[ $is_caddy ]] && is_tmp_list+=("Update Caddy")
-        ask list is_do_update null "\nChoose an update:\n"
-        update $REPLY
+        msg "\nChoose an update:"
+        printf '%s\n' '-------------- Update --------------'
+        ask list is_do_update
+        printf '%s\n' '------------------------------------'
+        case $REPLY in
+        3) update core; update sh ;;
+        4) update caddy ;;
+        *) update "$REPLY" ;;
+        esac
         ;;
     7)
         uninstall
