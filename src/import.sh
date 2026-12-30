@@ -28,14 +28,14 @@ in_conf() {
         vmess | vless)
             [[ $net_type == "http" ]] && {
                 net=http
-                is_tips_msg="New configuration file: (VMess-HTTP-$port.json)"
+                is_tips_msg="New config file: (VMess-HTTP-$port.json)"
             }
             [[ $is_reality == "reality" ]] && net=reality
             add $net
             ;;
         dokodemo-door)
             add door
-            is_tips_msg="New configuration file: (Direct-$port.json)"
+            is_tips_msg="New config file: (Direct-$port.json)"
             ;;
         *socks*)
             add $is_protocol
@@ -63,7 +63,7 @@ fi
 [[ $is_xray_in ]] && xray stop
 [[ $is_v2ray_in ]] && v2ray stop
 if [[ ${is_list[@]} ]]; then
-    msg "Importing configurations..."
+    msg "Importing configs..."
     for i in ${is_list[@]}; do
         in_conf $i &
     done
@@ -75,5 +75,5 @@ if [[ ${is_list[@]} ]]; then
     [[ ${is_list[@],,} =~ "tls" && $is_caddy ]] && manage restart caddy &
 
 else
-    err "No importable configurations found."
+    err "No importable configs found."
 fi
