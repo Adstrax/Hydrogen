@@ -6,22 +6,20 @@ inbound. The project downloads the sing-box core from SagerNet.
 
 ## Install on Ubuntu
 
-Run this on a VPS from a checkout of the desired release.
+Install the latest stable release on your VPS:
+
+```bash
+curl -fsSL https://github.com/Adstrax/Hydrogen/releases/latest/download/install.sh | sudo bash
+```
+
+Open the management menu with `sudo hy`.
+
+To install from a checkout, run:
 
 ```bash
 git clone https://github.com/Adstrax/Hydrogen.git
 cd Hydrogen
 sudo bash install.sh --local-install
-sudo hy status
-sudo hy help
-```
-
-Once a GitHub release exists, this command downloads its installer and the
-Hydrogen release archive.
-
-```bash
-curl -fsSL https://github.com/Adstrax/Hydrogen/releases/latest/download/install.sh -o hydrogen-install.sh
-sudo bash hydrogen-install.sh
 ```
 
 The installer prints the generated node and its UDP port. Allow that UDP port
